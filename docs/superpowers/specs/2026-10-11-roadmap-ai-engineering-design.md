@@ -510,3 +510,69 @@ Medido el 2026-10-10 en el entorno de nube (2 CPU, sin GPU, `--gl=swangle`), con
 | Híbrido con p5.brush (estilo adoptado) | 70 s | 1.9 MB |
 
 Conclusiones: el estilo con p5.brush es viable y determinista en Remotion; tarda más que la versión con semitono, pero es manejable; la textura de papel se descarta por peso. El código del spike no se reutiliza tal cual: sirve de referencia para el kit de `reels/`.
+
+---
+
+## Enmiendas
+
+### 2026-12-11: hardware real y lección L33 (clúster)
+
+Diseño: `docs/superpowers/specs/2026-12-11-enmienda-hardware-y-l33-design.md` (aprobado por el dueño
+el 2026-12-11). El texto original de arriba no se edita; donde choque con esta enmienda, manda la
+enmienda.
+
+**Por qué:** el dueño quiere aprender a construir y operar un datacenter (clúster, quórum,
+almacenamiento compartido, migración en vivo y alta disponibilidad), y el homelab real ya no es el que
+describe §0.
+
+**1. Hardware (reemplaza la tabla "Hardware disponible" de §0)**
+
+| Equipo | Rol en el roadmap |
+|---|---|
+| `nodo`: Ryzen 7 5700X, 64 GB, RTX 3060 Ti 8 GB, NVMe de 1 TB y 2 × 4 TB en espejo ZFS, Proxmox VE 9.3 | `servidor-24x7` y `gpu`: VMs de proyectos, fotos, almacenamiento frío y la API del LLM |
+| Mini PC ThinkCentre M75q Gen 5 (Ryzen 7 PRO 8700GE, 32 GB, NVMe 512 GB, HDD 1 TB), Proxmox VE 9.2 | `respaldos` y servicios ligeros; más adelante, el vigía |
+| Laptop i5 de 7.ª generación, 16 GB, Debian, siempre prendida | `tercer-voto`: QDevice del clúster |
+| Torre con RTX 4060 Ti | Fuera del homelab |
+
+Los roles de `infra/inventario.yaml` (§3.3), cuando exista, son estos: `servidor-24x7`, `gpu`,
+`respaldos` y `tercer-voto`.
+
+**2. Compras (§3.2):** "RAM a 64 GB" y "RTX 3050 dentro de la torre" quedan **superadas** (el `nodo`
+ya tiene 64 GB y la GPU). L33 no pide compras.
+
+**3. L16 (Fase 4):** pasa a **"Cómo funciona un LLM, y tu API local (llama-swap en la VM `gpu`)"**. El
+laboratorio estudia lo ya construido (modelos, perfiles, claves y el reparto de la GPU con
+`gpu-lease`) en lugar de instalar Ollama en la torre con Wake-on-LAN.
+
+**4. Lección nueva L33 "Clúster, quórum y alta disponibilidad"**
+
+- **Fase 1 · Homelab, orden 5.5** (después de L05). Es el siguiente id libre (§1.7); no se renumera nada.
+- **Prerrequisitos:** L01, L02 y L04. **Duración:** 30 min de lectura y 3 h de laboratorio; si se
+  pasa, se divide (§2.2).
+- **Objetivos:**
+  1. Explicar qué es el quórum y predecir qué pasa al perder 1 o 2 votos en un clúster de 3.
+  2. Armar un clúster de Proxmox y migrar una VM en vivo entre nodos.
+  3. Configurar HA sobre almacenamiento compartido (Ceph) y verla recuperarse de un nodo caído.
+  4. Explicar por qué un clúster de 2 nodos necesita un QDevice.
+- **Laboratorio**, todo en un **laboratorio anidado** (3 Proxmox virtuales en el `nodo`, red aislada,
+  desechable), nunca sobre producción:
+  1. Crear el clúster de 3 nodos (`pvecm create`, `pvecm add`).
+  2. Quórum: apagar uno y luego dos nodos; ver qué se bloquea y por qué.
+  3. Ceph: un disco por nodo, monitores, OSDs y un pool.
+  4. Migración en vivo de una VM con disco en Ceph.
+  5. HA: desconectar un nodo a la fuerza y ver la VM arrancar en otro (fencing y watchdog).
+  6. Dos nodos más QDevice: el caso del homelab real.
+- **Comprobación:** `pvecm status` con `Quorate: Yes`; la salida exacta y su `entorno` se capturan al
+  construir el laboratorio.
+- **Hito:** clúster real del `nodo` y el mini PC con la laptop como QDevice, `Quorate: Yes`. Su diseño
+  va en el repo `homelab`, junto con la enmienda a su spec v3 (que hoy dice "sin clúster").
+- **Reel:** tema "Quórum"; analogía: un comité que solo decide si está presente la mayoría. Con dos
+  miembros, si falta uno nadie decide; por eso se invita a un tercero que solo vota.
+- **Fuentes** (entran al catálogo y se verifican al escribir la lección):
+  - Proxmox VE, *Cluster Manager* (quórum y QDevice) — https://pve.proxmox.com/wiki/Cluster_Manager
+  - Proxmox VE, *High Availability* — https://pve.proxmox.com/wiki/High_Availability
+  - Proxmox VE, *Deploy Hyper-Converged Ceph Cluster* — https://pve.proxmox.com/wiki/Deploy_Hyper-Converged_Ceph_Cluster
+  - Proxmox VE, *Nested Virtualization* — https://pve.proxmox.com/wiki/Nested_Virtualization
+
+**5. Para después:** SDN de Proxmox (una red virtual por proyecto en todo el clúster) como candidata a
+**L34**, y Proxmox Datacenter Manager. Se anotan en `bitacora/ideas.md` cuando `bitacora/` exista.
